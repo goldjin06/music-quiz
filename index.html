@@ -217,6 +217,7 @@ function onErr(e){
 }
 function replay(){if(cur<0)return;playEnd=startAt+len();player.seekTo(startAt,true);player.playVideo();startWait();}
 function more(){if(cur<0)return;const t=player.getCurrentTime();playEnd=Math.max(playEnd,t)+5;if(t<startAt-1.5)playEnd=startAt+len()+5;player.playVideo();if(phase!=="wait"){phase="play";watch();}}
+const mmss=x=>Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0");
 function finish(choice){
   if(cur<0||answered)return;
   answered=true;
@@ -224,7 +225,7 @@ function finish(choice){
   const ok=choice===cur;
   r.n++;if(ok)r.ok++;tot.all++;if(ok)tot.ok++;save();
   $("res").className="res "+(ok?"ok":"no");
-  $("res").textContent=(choice===null?"정답: ":ok?"정답! ":"땡! 정답은 ")+`${s[1]} – ${s[2]}`;
+  $("res").textContent=(choice===null?"정답: ":ok?"정답! ":"땡! 정답은 ")+`${s[1]} – ${s[2]}`+`  (들은 구간 ${mmss(startAt)}~${mmss(playEnd)})`;
   cover("off");
   document.querySelectorAll("#grid button").forEach(b=>{const i=+b.dataset.i;if(i===cur)b.classList.add("ok");else if(i===choice)b.classList.add("no");b.disabled=true});
   ["reveal"].forEach(b=>$(b).disabled=true);$("cont").disabled=false;

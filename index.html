@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>음세감 듣기평가 퀴즈</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--ink:#1d1b18;--sub:#6b655c;--line:#e2ddd4;--acc:#7a1f2b;--ok:#1f7a4a;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#16130f;--card:#221e19;--ink:#f1ece4;--sub:#a59d91;--line:#3a342c;--acc:#e0808c;--ok:#5fcf94;--bad:#ff8a80}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:28px;margin:0 0 4px}
+.muted{color:var(--sub);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
+@media(max-width:640px){.top{grid-template-columns:1fr}}
+.stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+#player{position:absolute;inset:0;width:100%;height:100%}
+.cover{position:absolute;inset:0;display:grid;place-items:center;background:var(--acc);color:#fff;font-size:56px;font-weight:800;transition:opacity .3s}
+.cover.off{opacity:0;pointer-events:none}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat b{display:block;font-size:26px}
+label{font-size:14px;color:var(--sub)}
+select,input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.grid button{text-align:left;font-size:14px;line-height:1.35}
+.grid button small{display:block;color:var(--sub)}
+.grid button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.grid button.ok small,.grid button.no small{color:#fff}
+.grid button.no{background:var(--bad);border-color:var(--bad);color:#fff}
+.res{font-size:18px;font-weight:700;margin-top:12px;min-height:28px}
+.res.ok{color:var(--ok)}.res.no{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n{text-align:right;white-space:nowrap}
+.warn{color:var(--bad);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>음세감 듣기평가 퀴즈</h1>
+  <div class="muted">재생목록 32곡 중 한 곡을 골라 랜덤한 위치에서 들려줍니다. 듣고 곡을 고르세요.</div>
+
+  <div class="card top">
+    <div>
+      <div class="stage"><div id="player"></div><div class="cover" id="cover">?</div></div>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="btns">
+        <button class="pri" id="next">▶ 문제 시작</button>
+        <button id="replay" disabled>↺ 다시 듣기</button>
+        <button id="more" disabled>+5초 더 듣기</button>
+        <button id="reveal" disabled>정답 보기</button>
+        <button id="cont" disabled>이어서 계속 듣기</button>
+      </div>
+      <div class="res" id="res"></div>
+      <div class="warn" id="warn"></div>
+    </div>
+    <div>
+      <div class="stat">
+        <div><b id="sOk">0</b><span class="muted">정답</span></div>
+        <div><b id="sAll">0</b><span class="muted">문제</span></div>
+        <div><b id="sPct">-</b><span class="muted">정답률</span></div>
+      </div>
+      <div class="opts">
+        <div><label for="len">한 번에 듣는 길이</label>
+          <select id="len"><option value="5">5초</option><option value="10" selected>10초</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option></select></div>
+        <div><label for="mode">출제 범위</label>
+          <select id="mode"><option value="all">전체 32곡</option><option value="weak">자주 틀린 곡 위주</option><option value="unseen">아직 안 나온 곡 먼저</option></select></div>
+        <div><label for="q">보기 검색</label><input type="search" id="q" placeholder="예: 베르디, 왈츠"></div>
+        <button id="resetBtn">기록 초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>어떤 곡일까요?</strong> <span class="muted">(보기 숫자를 키보드로 입력해도 돼요 · Space = 다시 듣기 · Enter = 다음 문제)</span>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="card">
+    <strong>곡별 기록</strong> <span class="muted">(정답률 낮은 순)</span>
+    <table id="tbl"><thead><tr><th>곡</th><th class="n">맞힘/출제</th></tr></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<script>
+{
+const S=[
+["3LiztfE1X7E","비발디","사계 중 「봄」"],
+["Pi0IuyTS_ic","바흐","토카타와 푸가 BWV 565"],
+["NWEHKTyaVc0","바흐","브란덴부르크 협주곡 1번"],
+["TqdFoRjL1Bk","헨델","리날도 「나를 울게 하소서」"],
+["Qac_VUxlE7o","헨델","메시아 「할렐루야」"],
+["n2Tru4Qa3pc","모차르트","피아노 소나타 11번 3악장 「터키 행진곡」"],
+["YuBeBjqKSGQ","모차르트","마술피리 「밤의 여왕 아리아」"],
+["KcnBPqOddSM","모차르트","레퀴엠 「라크리모사」"],
+["wKvKiN1wYHw","베토벤","엘리제를 위하여"],
+["9aDEq3u5huA","베토벤","교향곡 5번 1악장 「운명」"],
+["Hon8xK1OjUQ","베토벤","교향곡 6번 1악장 「전원」"],
+["YmLFylITbuU","베토벤","교향곡 9번 4악장 「합창」"],
+["ndHsTANLCtk","슈베르트","가곡 「마왕」"],
+["3LLww_56AiU","슈베르트","아름다운 물레방앗간의 아가씨 1. 「방랑」"],
+["p6zTlze74Sk","슈만","시인의 사랑 1. 「아름다운 5월에」"],
+["MBYmhYxEvUM","베르디","나부코 「히브리 노예들의 합창」"],
+["OQlC-1FV6CE","베르디","리골레토 「여자의 마음」"],
+["Bl1-n-77wD4","베르디","일 트로바토레 「대장간의 합창」"],
+["dxGc53FzLCs","베르디","라 트라비아타 「축배의 노래」"],
+["xLkdSIPvWzM","베르디","아이다 「개선행진곡」"],
+["I_rVtFUkMus","베르디","레퀴엠 「진노의 날」"],
+["2n-R1woNOEc","마스카니","카발레리아 루스티카나 「간주곡」"],
+["uF0yGohSKCE","푸치니","라 보엠 「내 이름은 미미」"],
+["VRPDulYxIAc","푸치니","토스카 「노래에 살고 사랑에 살고」"],
+["9J9XMe7zvVg","푸치니","잔니 스키키 「오 사랑하는 나의 아버지」"],
+["SgjBKuWY2hc","푸치니","투란도트 「아무도 잠들지 말라」"],
+["0b-tN0LBfOs","R. 슈트라우스","교향시 「짜라투스트라는 이렇게 말했다」"],
+["1c8HrWvNIZw","차이코프스키","백조의 호수 2막 「정경」"],
+["FBEqq2HO-yI","차이코프스키","잠자는 숲속의 미녀 「왈츠」"],
+["WWbIggPGTJ8","차이코프스키","호두까기 인형 「꽃의 왈츠」"],
+["RV3_hx-s7uM","스트라빈스키","풀치넬라"],
+["fd16sNr9T2Q","쇼스타코비치","재즈 모음곡 2번 「왈츠 2」"]
+];
+const $=id=>document.getElementById(id);
+const KEY="msg-quiz-v1";
+let st={}; try{st=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let tot={ok:0,all:0};
+let player,ready=false,cur=-1,startAt=0,playEnd=0,pending=false,answered=false,timer=null,lastIdx=-1,bad=new Set();
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function renderGrid(){
+  const q=$("q").value.trim();
+  $("grid").innerHTML=S.map((s,i)=>(!q||(s[1]+s[2]).includes(q))?`<button data-i="${i}"><small>${i+1}. ${esc(s[1])}</small>${esc(s[2])}</button>`:"").join("");
+}
+function renderStats(){
+  $("sOk").textContent=tot.ok;$("sAll").textContent=tot.all;
+  $("sPct").textContent=tot.all?Math.round(tot.ok/tot.all*100)+"%":"-";
+  const rows=S.map((s,i)=>({i,s,r:st[s[0]]||{ok:0,n:0}})).filter(x=>x.r.n>0)
+    .sort((a,b)=>a.r.ok/a.r.n-b.r.ok/b.r.n||b.r.n-a.r.n);
+  $("tbl").tBodies[0].innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.s[1])} – ${esc(x.s[2])}</td><td class="n">${x.r.ok}/${x.r.n}</td></tr>`).join(""):`<tr><td colspan="2" class="muted">아직 기록이 없어요.</td></tr>`;
+}
+function pick(){
+  const pool=S.map((_,i)=>i).filter(i=>!bad.has(S[i][0])&&i!==lastIdx);
+  const mode=$("mode").value;
+  if(mode==="unseen"){const u=pool.filter(i=>!(st[S[i][0]]&&st[S[i][0]].n));if(u.length)return u[Math.floor(Math.random()*u.length)];}
+  if(mode==="weak"){
+    const w=pool.map(i=>{const r=st[S[i][0]]||{ok:0,n:0};return 1+3*(r.n?(r.n-r.ok)/r.n:0.5)});
+    let t=w.reduce((a,b)=>a+b,0)*Math.random();
+    for(let k=0;k<pool.length;k++){t-=w[k];if(t<=0)return pool[k];}
+  }
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+const len=()=>+$("len").value;
+function tick(){
+  clearInterval(timer);
+  const total=playEnd-startAt;
+  timer=setInterval(()=>{
+    if(!player||!player.getCurrentTime)return;
+    const t=player.getCurrentTime();
+    $("prog").style.width=Math.min(100,Math.max(0,(t-startAt)/total*100))+"%";
+    if(t>=playEnd){player.pauseVideo();clearInterval(timer);}
+  },150);
+}
+function next(){
+  if(!ready){$("warn").textContent="플레이어를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.";return;}
+  cur=pick();lastIdx=cur;answered=false;pending=true;
+  $("cover").classList.remove("off");$("res").textContent="";$("res").className="res";$("warn").textContent="";
+  $("prog").style.width="0";$("next").textContent="⏭ 다음 문제";
+  ["replay","more","reveal"].forEach(b=>$(b).disabled=false);$("cont").disabled=true;
+  renderGrid();
+  player.mute();player.loadVideoById(S[cur][0]);
+}
+function onState(e){
+  if(e.data===YT.PlayerState.PLAYING&&pending){
+    pending=false;
+    const d=player.getDuration()||60;
+    const L=len();
+    startAt=Math.max(0,Math.floor(Math.random()*Math.max(1,d-L-2)));
+    playEnd=startAt+L;
+    player.seekTo(startAt,true);
+    setTimeout(()=>{player.unMute();tick();},350);
+  }
+}
+function onErr(){
+  if(cur<0)return;
+  bad.add(S[cur][0]);
+  $("warn").textContent=`「${S[cur][2]}」 영상은 여기서 재생이 막혀 있어서 건너뛰었어요. (YouTube에서 직접 들어 보세요)`;
+  pending=false;setTimeout(next,1200);
+}
+function replay(){if(cur<0)return;playEnd=startAt+len();player.seekTo(startAt,true);player.playVideo();tick();}
+function more(){if(cur<0)return;playEnd=Math.max(playEnd,player.getCurrentTime())+5;player.playVideo();tick();}
+function finish(choice){
+  if(cur<0||answered)return;
+  answered=true;
+  const s=S[cur],r=st[s[0]]||(st[s[0]]={ok:0,n:0});
+  const ok=choice===cur;
+  r.n++;if(ok)r.ok++;tot.all++;if(ok)tot.ok++;save();
+  $("res").className="res "+(ok?"ok":"no");
+  $("res").textContent=(choice===null?"정답: ":ok?"정답! ":"땡! 정답은 ")+`${s[1]} – ${s[2]}`;
+  $("cover").classList.add("off");
+  document.querySelectorAll("#grid button").forEach(b=>{const i=+b.dataset.i;if(i===cur)b.classList.add("ok");else if(i===choice)b.classList.add("no");b.disabled=true});
+  ["reveal"].forEach(b=>$(b).disabled=true);$("cont").disabled=false;
+  renderStats();
+}
+$("grid").addEventListener("click",e=>{const b=e.target.closest("button");if(b)finish(+b.dataset.i)});
+$("next").onclick=next;$("replay").onclick=replay;$("more").onclick=more;
+$("reveal").onclick=()=>finish(null);
+$("cont").onclick=()=>{clearInterval(timer);player.playVideo();};
+$("q").oninput=renderGrid;
+$("resetBtn").onclick=()=>{st={};tot={ok:0,all:0};save();renderStats();};
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+  if(e.key==="Enter"){e.preventDefault();next();}
+  else if(e.key===" "){e.preventDefault();replay();}
+});
+let numBuf="",numT;
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||!/^\d$/.test(e.key)||cur<0||answered)return;
+  numBuf+=e.key;clearTimeout(numT);
+  numT=setTimeout(()=>{const n=+numBuf-1;numBuf="";if(n>=0&&n<S.length)finish(n);},600);
+});
+renderGrid();renderStats();
+window.onYouTubeIframeAPIReady=()=>{
+  player=new YT.Player("player",{width:"100%",height:"100%",playerVars:{controls:0,disablekb:1,rel:0,playsinline:1,modestbranding:1},
+    events:{onReady:()=>{ready=true},onStateChange:onState,onError:onErr}});
+};
+if(location.protocol==="file:")$("warn").textContent="파일을 더블클릭해서 열면 YouTube가 재생을 막을 수 있어요. 안 되면 아래 안내대로 로컬 서버로 열어 주세요: 이 폴더에서 python -m http.server 8000 → http://localhost:8000/index.html";
+const t=document.createElement("script");t.src="https://www.youtube.com/iframe_api";document.head.appendChild(t);
+}
+</script>
+</body>
+</html>

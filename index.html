@@ -249,6 +249,14 @@ document.addEventListener("keydown",e=>{
   numT=setTimeout(()=>{const n=+numBuf-1;numBuf="";if(n>=0&&n<S.length)finish(n);},600);
 });
 renderGrid();renderStats();
+window.addEventListener("blur",()=>{
+  setTimeout(()=>{
+    if(document.activeElement&&document.activeElement.tagName==="IFRAME"&&!answered&&cur>=0){
+      cover("on");setMsg("광고를 건너뛰었어요. 곧 문제가 재생돼요.");
+      setTimeout(()=>{try{document.activeElement.blur();window.focus()}catch(e){}},300);
+    }
+  },0);
+});
 window.onYouTubeIframeAPIReady=()=>{
   player=new YT.Player("player",{width:"100%",height:"100%",playerVars:{controls:0,disablekb:1,rel:0,playsinline:1,modestbranding:1},
     events:{onReady:()=>{ready=true},onStateChange:onState,onError:onErr}});

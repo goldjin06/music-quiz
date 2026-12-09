@@ -114,9 +114,9 @@ const S=[
 ["OQlC-1FV6CE","베르디","리골레토 「여자의 마음」"],
 ["Bl1-n-77wD4","베르디","일 트로바토레 「대장간의 합창」"],
 ["dxGc53FzLCs","베르디","라 트라비아타 「축배의 노래」"],
-["xLkdSIPvWzM","베르디","아이다 「개선행진곡」"],
+["AssDQbaIP_I","베르디","아이다 「개선행진곡」"],
 ["I_rVtFUkMus","베르디","레퀴엠 「진노의 날」"],
-["2n-R1woNOEc","마스카니","카발레리아 루스티카나 「간주곡」"],
+["BIQ2D6AIys8","마스카니","카발레리아 루스티카나 「간주곡」"],
 ["uF0yGohSKCE","푸치니","라 보엠 「내 이름은 미미」"],
 ["VRPDulYxIAc","푸치니","토스카 「노래에 살고 사랑에 살고」"],
 ["9J9XMe7zvVg","푸치니","잔니 스키키 「오 사랑하는 나의 아버지」"],
@@ -180,7 +180,7 @@ function next(){
 }
 function onState(e){
   if(e.data===YT.PlayerState.PLAYING&&pending){
-    pending=false;
+    pending=false;errRun=0;
     const d=player.getDuration()||60;
     const L=len();
     startAt=Math.max(0,Math.floor(Math.random()*Math.max(1,d-L-2)));
@@ -189,11 +189,18 @@ function onState(e){
     setTimeout(()=>{player.unMute();tick();},350);
   }
 }
-function onErr(){
+let errRun=0;
+function onErr(e){
   if(cur<0)return;
+  pending=false;errRun++;
+  const code=e&&e.data;
+  if(code===153||location.protocol==="file:"||errRun>=3){
+    $("warn").textContent="YouTube 플레이어가 이 방식으로 열린 페이지에서는 재생을 막고 있어요 (오류 "+code+"). 파일을 더블클릭해서 열었다면 https://goldjin06.github.io/music-quiz/ 로 접속해 주세요.";
+    return;
+  }
   bad.add(S[cur][0]);
-  $("warn").textContent=`「${S[cur][2]}」 영상은 여기서 재생이 막혀 있어서 건너뛰었어요. (YouTube에서 직접 들어 보세요)`;
-  pending=false;setTimeout(next,1200);
+  $("warn").textContent=`「${S[cur][2]}」 영상은 퍼가기가 막혀 있어서 건너뛰었어요.`;
+  setTimeout(next,1200);
 }
 function replay(){if(cur<0)return;playEnd=startAt+len();player.seekTo(startAt,true);player.playVideo();tick();}
 function more(){if(cur<0)return;playEnd=Math.max(playEnd,player.getCurrentTime())+5;player.playVideo();tick();}

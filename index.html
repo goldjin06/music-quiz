@@ -192,7 +192,8 @@ function next(){
   if(!ready){setMsg("플레이어를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.");return;}
   cur=pick();lastIdx=cur;answered=false;
   const L=len(),d=D[cur]||120;
-  startAt=Math.floor(Math.random()*Math.max(1,d-L-3));playEnd=startAt+L;
+  let lo=Math.max(3,d*0.07),hi=d*0.85-L;if(hi<=lo){lo=0;hi=Math.max(1,d-L-5);}
+  startAt=Math.floor(lo+Math.random()*(hi-lo));playEnd=startAt+L;
   cover("on");$("res").textContent="";$("res").className="res";setMsg("");
   $("prog").style.width="0";$("next").textContent="⏭ 다음 문제";
   ["replay","more","reveal"].forEach(b=>$(b).disabled=false);$("cont").disabled=true;

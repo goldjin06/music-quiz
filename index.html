@@ -19,7 +19,7 @@ h1{font-size:28px;margin:0 0 4px}
 #player{position:absolute;inset:0;width:100%;height:100%}
 .cover{position:absolute;inset:0;display:grid;place-items:center;background:var(--acc);color:#fff;font-size:56px;font-weight:800;transition:opacity .3s}
 .cover.off{opacity:0;pointer-events:none}
-.cover.ad{clip-path:polygon(0 0,100% 0,100% 62%,62% 62%,62% 100%,0 100%)}
+.cover.ad{clip-path:polygon(0 0,100% 0,100% 77%,79% 77%,79% 94%,100% 94%,100% 100%,0 100%)}
 .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;width:0;background:var(--acc)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -202,18 +202,25 @@ function next(){
   startWait();
 }
 function onState(){}
-let errRun=0;
+let errRun=0,retried=-1;
 function onErr(e){
   if(cur<0)return;
-  errRun++;clearInterval(timer);phase="idle";
   const code=e&&e.data;
-  if(code===153||location.protocol==="file:"||errRun>=3){
-    $("warn").textContent="YouTube 플레이어가 이 방식으로 열린 페이지에서는 재생을 막고 있어요 (오류 "+code+"). 파일을 더블클릭해서 열었다면 https://goldjin06.github.io/music-quiz/ 로 접속해 주세요.";
+  if(code===153||location.protocol==="file:"){
+    clearInterval(timer);phase="idle";
+    setMsg("YouTube 플레이어가 이 방식으로 열린 페이지에서는 재생을 막고 있어요 (오류 "+code+"). https://goldjin06.github.io/music-quiz/ 로 접속해 주세요.");
     return;
   }
-  bad.add(S[cur][0]);
-  $("warn").textContent=`「${S[cur][2]}」 영상은 퍼가기가 막혀 있어서 건너뛰었어요.`;
-  setTimeout(next,1200);
+  if(code===100||code===101||code===150){
+    clearInterval(timer);phase="idle";errRun++;
+    bad.add(S[cur][0]);
+    if(errRun>=3){setMsg("영상 재생이 계속 막히고 있어요. 잠시 후 '다음 문제'를 눌러 주세요.");return;}
+    setMsg(`「${S[cur][2]}」 영상은 퍼가기가 막혀 있어서 건너뛰었어요.`);
+    setTimeout(next,1200);
+    return;
+  }
+  // 광고 전환 등 일시적인 오류: 같은 곡을 같은 위치로 한 번 다시 불러옴
+  if(retried!==cur){retried=cur;player.mute();player.loadVideoById({videoId:S[cur][0],startSeconds:startAt});startWait();}
 }
 function replay(){if(cur<0)return;playEnd=startAt+len();player.seekTo(startAt,true);player.playVideo();startWait();}
 function more(){if(cur<0)return;const t=player.getCurrentTime();playEnd=Math.max(playEnd,t)+5;if(t<startAt-1.5)playEnd=startAt+len()+5;player.playVideo();if(phase!=="wait"){phase="play";watch();}}

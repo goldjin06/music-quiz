@@ -19,6 +19,7 @@ h1{font-size:28px;margin:0 0 4px}
 #player{position:absolute;inset:0;width:100%;height:100%}
 .cover{position:absolute;inset:0;display:grid;place-items:center;background:var(--acc);color:#fff;font-size:56px;font-weight:800;transition:opacity .3s}
 .cover.off{opacity:0;pointer-events:none}
+.cover.ad{clip-path:polygon(0 0,100% 0,100% 62%,62% 62%,62% 100%,0 100%)}
 .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;width:0;background:var(--acc)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -128,12 +129,13 @@ const S=[
 ["RV3_hx-s7uM","스트라빈스키","풀치넬라"],
 ["fd16sNr9T2Q","쇼스타코비치","재즈 모음곡 2번 「왈츠 2」"]
 ];
+const D=[669,557,1087,232,230,204,181,193,234,181,160,156,255,189,88,388,130,177,197,373,162,199,280,201,117,122,109,199,339,416,135,245];
 const $=id=>document.getElementById(id);
 const KEY="msg-quiz-v1";
 let st={}; try{st=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 let tot={ok:0,all:0};
-let player,ready=false,cur=-1,startAt=0,playEnd=0,pending=false,answered=false,timer=null,lastIdx=-1,bad=new Set();
+let player,ready=false,cur=-1,startAt=0,playEnd=0,answered=false,timer=null,lastIdx=-1,bad=new Set();
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function renderGrid(){
@@ -159,40 +161,50 @@ function pick(){
   return pool[Math.floor(Math.random()*pool.length)];
 }
 const len=()=>+$("len").value;
-function tick(){
+let phase="idle",waitSince=0;
+const vid=()=>{try{return player.getVideoData().video_id}catch(e){return ""}};
+function setMsg(t){$("warn").textContent=t}
+function cover(mode){const c=$("cover");c.classList.toggle("off",mode==="off");c.classList.toggle("ad",mode==="ad");}
+function watch(){
   clearInterval(timer);
-  const total=playEnd-startAt;
   timer=setInterval(()=>{
-    if(!player||!player.getCurrentTime)return;
-    const t=player.getCurrentTime();
-    $("prog").style.width=Math.min(100,Math.max(0,(t-startAt)/total*100))+"%";
-    if(t>=playEnd){player.pauseVideo();clearInterval(timer);}
-  },150);
+    if(!player||!player.getCurrentTime||cur<0)return;
+    const st=player.getPlayerState(),t=player.getCurrentTime(),id=S[cur][0];
+    const inWin=t>=startAt-1.5&&t<=playEnd+1.5;
+    if(phase==="wait"){
+      if(st===1&&vid()===id&&t>=startAt-1.5&&t<=startAt+3){
+        phase="play";errRun=0;player.unMute();setMsg("");if(!answered)cover("on");
+      }else{
+        const w=(Date.now()-waitSince)/1000;
+        if(w>2.5){setMsg("광고가 끝나길 기다리는 중이에요 (음소거). 오른쪽 아래에 '건너뛰기'가 보이면 눌러 주세요.");if(!answered)cover("ad");}
+        if(st===1&&vid()===id&&!inWin&&w>1)player.seekTo(startAt,true);
+        if(st===5||st===-1&&w>4)player.playVideo();
+      }
+    }else if(phase==="play"){
+      if(st===1&&!inWin){player.mute();phase="wait";waitSince=Date.now();return;}
+      $("prog").style.width=Math.min(100,Math.max(0,(t-startAt)/(playEnd-startAt)*100))+"%";
+      if(t>=playEnd){player.pauseVideo();phase="idle";}
+    }
+  },250);
 }
+function startWait(){player.mute();phase="wait";waitSince=Date.now();watch();}
 function next(){
-  if(!ready){$("warn").textContent="플레이어를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.";return;}
-  cur=pick();lastIdx=cur;answered=false;pending=true;
-  $("cover").classList.remove("off");$("res").textContent="";$("res").className="res";$("warn").textContent="";
+  if(!ready){setMsg("플레이어를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.");return;}
+  cur=pick();lastIdx=cur;answered=false;
+  const L=len(),d=D[cur]||120;
+  startAt=Math.floor(Math.random()*Math.max(1,d-L-3));playEnd=startAt+L;
+  cover("on");$("res").textContent="";$("res").className="res";setMsg("");
   $("prog").style.width="0";$("next").textContent="⏭ 다음 문제";
   ["replay","more","reveal"].forEach(b=>$(b).disabled=false);$("cont").disabled=true;
   renderGrid();
-  player.mute();player.loadVideoById(S[cur][0]);
+  player.mute();player.loadVideoById({videoId:S[cur][0],startSeconds:startAt});
+  startWait();
 }
-function onState(e){
-  if(e.data===YT.PlayerState.PLAYING&&pending){
-    pending=false;errRun=0;
-    const d=player.getDuration()||60;
-    const L=len();
-    startAt=Math.max(0,Math.floor(Math.random()*Math.max(1,d-L-2)));
-    playEnd=startAt+L;
-    player.seekTo(startAt,true);
-    setTimeout(()=>{player.unMute();tick();},350);
-  }
-}
+function onState(){}
 let errRun=0;
 function onErr(e){
   if(cur<0)return;
-  pending=false;errRun++;
+  errRun++;clearInterval(timer);phase="idle";
   const code=e&&e.data;
   if(code===153||location.protocol==="file:"||errRun>=3){
     $("warn").textContent="YouTube 플레이어가 이 방식으로 열린 페이지에서는 재생을 막고 있어요 (오류 "+code+"). 파일을 더블클릭해서 열었다면 https://goldjin06.github.io/music-quiz/ 로 접속해 주세요.";
@@ -202,8 +214,8 @@ function onErr(e){
   $("warn").textContent=`「${S[cur][2]}」 영상은 퍼가기가 막혀 있어서 건너뛰었어요.`;
   setTimeout(next,1200);
 }
-function replay(){if(cur<0)return;playEnd=startAt+len();player.seekTo(startAt,true);player.playVideo();tick();}
-function more(){if(cur<0)return;playEnd=Math.max(playEnd,player.getCurrentTime())+5;player.playVideo();tick();}
+function replay(){if(cur<0)return;playEnd=startAt+len();player.seekTo(startAt,true);player.playVideo();startWait();}
+function more(){if(cur<0)return;const t=player.getCurrentTime();playEnd=Math.max(playEnd,t)+5;if(t<startAt-1.5)playEnd=startAt+len()+5;player.playVideo();if(phase!=="wait"){phase="play";watch();}}
 function finish(choice){
   if(cur<0||answered)return;
   answered=true;
@@ -212,7 +224,7 @@ function finish(choice){
   r.n++;if(ok)r.ok++;tot.all++;if(ok)tot.ok++;save();
   $("res").className="res "+(ok?"ok":"no");
   $("res").textContent=(choice===null?"정답: ":ok?"정답! ":"땡! 정답은 ")+`${s[1]} – ${s[2]}`;
-  $("cover").classList.add("off");
+  cover("off");
   document.querySelectorAll("#grid button").forEach(b=>{const i=+b.dataset.i;if(i===cur)b.classList.add("ok");else if(i===choice)b.classList.add("no");b.disabled=true});
   ["reveal"].forEach(b=>$(b).disabled=true);$("cont").disabled=false;
   renderStats();
@@ -220,7 +232,7 @@ function finish(choice){
 $("grid").addEventListener("click",e=>{const b=e.target.closest("button");if(b)finish(+b.dataset.i)});
 $("next").onclick=next;$("replay").onclick=replay;$("more").onclick=more;
 $("reveal").onclick=()=>finish(null);
-$("cont").onclick=()=>{clearInterval(timer);player.playVideo();};
+$("cont").onclick=()=>{clearInterval(timer);phase="free";player.unMute();player.playVideo();};
 $("q").oninput=renderGrid;
 $("resetBtn").onclick=()=>{st={};tot={ok:0,all:0};save();renderStats();};
 document.addEventListener("keydown",e=>{

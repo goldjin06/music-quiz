@@ -161,7 +161,7 @@ function pick(){
   return pool[Math.floor(Math.random()*pool.length)];
 }
 const len=()=>+$("len").value;
-let phase="idle",waitSince=0;
+let phase="idle",waitSince=0,skippedAt=0;
 const vid=()=>{try{return player.getVideoData().video_id}catch(e){return ""}};
 function setMsg(t){$("warn").textContent=t}
 function cover(mode){const c=$("cover");c.classList.toggle("off",mode==="off");c.classList.toggle("ad",mode==="ad");}
@@ -176,7 +176,7 @@ function watch(){
         phase="play";errRun=0;player.unMute();setMsg("");if(!answered)cover("on");
       }else{
         const w=(Date.now()-waitSince)/1000;
-        if(w>2.5){setMsg("광고가 끝나길 기다리는 중이에요 (음소거). 오른쪽 아래에 '건너뛰기'가 보이면 눌러 주세요.");if(!answered)cover("ad");}
+        if(w>2.5&&Date.now()-skippedAt>5000){setMsg("광고가 끝나길 기다리는 중이에요 (음소거). 오른쪽 아래에 '건너뛰기'가 보이면 눌러 주세요.");if(!answered)cover("ad");}
         if(st===1&&vid()===id&&!inWin&&w>1)player.seekTo(startAt,true);
         if(st===5||st===-1&&w>4)player.playVideo();
       }
@@ -252,7 +252,7 @@ renderGrid();renderStats();
 window.addEventListener("blur",()=>{
   setTimeout(()=>{
     if(document.activeElement&&document.activeElement.tagName==="IFRAME"&&!answered&&cur>=0){
-      cover("on");setMsg("광고를 건너뛰었어요. 곧 문제가 재생돼요.");
+      skippedAt=Date.now();cover("on");setMsg("광고를 건너뛰었어요. 곧 문제가 재생돼요.");
       setTimeout(()=>{try{document.activeElement.blur();window.focus()}catch(e){}},300);
     }
   },0);

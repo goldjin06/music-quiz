@@ -44,6 +44,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
 td.n{text-align:right;white-space:nowrap}
 .warn{color:var(--bad);font-size:14px}
+#presets button{font-size:14px;min-height:40px;padding:6px 12px}
+#presets button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.rrow{display:flex;gap:8px;margin-top:10px}.rrow input{flex:1}
+.tg{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--ink)}
+.tg input{width:20px;height:20px}
+details{margin-top:10px}summary{cursor:pointer;font-size:14px;color:var(--sub);min-height:32px}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px;margin-top:8px}
+.chk label{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink);padding:4px 0;cursor:pointer}
+.chk input{margin-top:2px;width:18px;height:18px;flex:none}
 </style>
 </head>
 <body>
@@ -74,12 +83,20 @@ td.n{text-align:right;white-space:nowrap}
       <div class="opts">
         <div><label for="len">한 번에 듣는 길이</label>
           <select id="len"><option value="5">5초</option><option value="10" selected>10초</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option></select></div>
-        <div><label for="mode">출제 범위</label>
-          <select id="mode"><option value="all">전체 32곡</option><option value="weak">자주 틀린 곡 위주</option><option value="unseen">아직 안 나온 곡 먼저</option></select></div>
+        <div><label for="mode">출제 방식</label>
+          <select id="mode"><option value="all">완전 랜덤</option><option value="weak">자주 틀린 곡 위주</option><option value="unseen">아직 안 나온 곡 먼저</option></select></div>
         <div><label for="q">보기 검색</label><input type="search" id="q" placeholder="예: 베르디, 왈츠"></div>
         <button id="resetBtn">기록 초기화</button>
       </div>
     </div>
+  </div>
+
+  <div class="card">
+    <strong>출제 범위</strong> <span class="muted" id="rngInfo"></span>
+    <div class="btns" id="presets"></div>
+    <div class="rrow"><input type="search" id="rngTxt" placeholder="번호로 지정 (예: 1-10, 16, 20-25)"><button id="rngApply">적용</button></div>
+    <label class="tg"><input type="checkbox" id="onlyIn"> 보기도 범위 안의 곡만 보여주기</label>
+    <details><summary>곡별로 고르기</summary><div class="chk" id="chk"></div></details>
   </div>
 
   <div class="card">
@@ -135,12 +152,27 @@ const KEY="msg-quiz-v1";
 let st={}; try{st=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 let tot={ok:0,all:0};
+const RKEY="msg-quiz-range";
+const G=[["바로크",0,4],["고전",5,11],["가곡",12,14],["베르디",15,20],["마스카니·푸치니",21,25],["후기낭만·20세기",26,31]];
+let sel=new Set(S.map((_,i)=>i)),onlyIn=false;
+try{const r=JSON.parse(localStorage.getItem(RKEY)||"null");if(r&&Array.isArray(r.sel)){sel=new Set(r.sel.filter(i=>i>=0&&i<S.length));onlyIn=!!r.onlyIn;}}catch(e){}
+const saveR=()=>{try{localStorage.setItem(RKEY,JSON.stringify({sel:[...sel],onlyIn}))}catch(e){}};
+const rng=(a,b)=>Array.from({length:b-a+1},(_,k)=>a+k);
+function renderRange(){
+  const btn=(k,label,on)=>`<button data-p="${k}" class="${on?"on":""}">${label}</button>`;
+  $("presets").innerHTML=btn("all","전체",sel.size===S.length)+btn("none","모두 해제",false)+
+    G.map((g,k)=>btn(k,`${g[0]} ${g[1]+1}–${g[2]+1}`,rng(g[1],g[2]).every(i=>sel.has(i)))).join("")+btn("wrong","틀린 곡만",false);
+  $("chk").innerHTML=S.map((s,i)=>`<label><input type="checkbox" data-c="${i}" ${sel.has(i)?"checked":""}><span>${i+1}. ${esc(s[1])} – ${esc(s[2])}</span></label>`).join("");
+  $("onlyIn").checked=onlyIn;
+  $("rngInfo").textContent=`(${sel.size}곡 선택됨)`;
+  saveR();renderGrid();
+}
 let player,ready=false,cur=-1,startAt=0,playEnd=0,answered=false,timer=null,lastIdx=-1,bad=new Set();
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function renderGrid(){
   const q=$("q").value.trim();
-  $("grid").innerHTML=S.map((s,i)=>(!q||(s[1]+s[2]).includes(q))?`<button data-i="${i}"><small>${i+1}. ${esc(s[1])}</small>${esc(s[2])}</button>`:"").join("");
+  $("grid").innerHTML=S.map((s,i)=>(!q||(s[1]+s[2]).includes(q))&&(!onlyIn||sel.has(i)||i===cur)?`<button data-i="${i}"><small>${i+1}. ${esc(s[1])}</small>${esc(s[2])}</button>`:"").join("");
 }
 function renderStats(){
   $("sOk").textContent=tot.ok;$("sAll").textContent=tot.all;
@@ -150,7 +182,9 @@ function renderStats(){
   $("tbl").tBodies[0].innerHTML=rows.length?rows.map(x=>`<tr><td>${esc(x.s[1])} – ${esc(x.s[2])}</td><td class="n">${x.r.ok}/${x.r.n}</td></tr>`).join(""):`<tr><td colspan="2" class="muted">아직 기록이 없어요.</td></tr>`;
 }
 function pick(){
-  const pool=S.map((_,i)=>i).filter(i=>!bad.has(S[i][0])&&i!==lastIdx);
+  let pool=[...sel].filter(i=>!bad.has(S[i][0])&&i!==lastIdx);
+  if(!pool.length)pool=[...sel].filter(i=>!bad.has(S[i][0]));
+  if(!pool.length)return -1;
   const mode=$("mode").value;
   if(mode==="unseen"){const u=pool.filter(i=>!(st[S[i][0]]&&st[S[i][0]].n));if(u.length)return u[Math.floor(Math.random()*u.length)];}
   if(mode==="weak"){
@@ -190,7 +224,9 @@ function watch(){
 function startWait(){player.mute();phase="wait";waitSince=Date.now();watch();}
 function next(){
   if(!ready){setMsg("플레이어를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.");return;}
-  cur=pick();lastIdx=cur;answered=false;
+  const nx=pick();
+  if(nx<0){setMsg("출제 범위에 곡이 없어요. 아래 '출제 범위'에서 곡을 골라 주세요.");return;}
+  cur=nx;lastIdx=cur;answered=false;
   const L=len(),d=D[cur]||120;
   let lo=Math.max(3,d*0.07),hi=d*0.85-L;if(hi<=lo){lo=0;hi=Math.max(1,d-L-5);}
   startAt=Math.floor(lo+Math.random()*(hi-lo));playEnd=startAt+L;
@@ -243,6 +279,24 @@ $("next").onclick=next;$("replay").onclick=replay;$("more").onclick=more;
 $("reveal").onclick=()=>finish(null);
 $("cont").onclick=()=>{clearInterval(timer);phase="free";player.unMute();player.playVideo();};
 $("q").oninput=renderGrid;
+$("presets").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const p=b.dataset.p;
+  if(p==="all")sel=new Set(S.map((_,i)=>i));
+  else if(p==="none")sel=new Set();
+  else if(p==="wrong"){const w=S.map((s,i)=>i).filter(i=>{const r=st[S[i][0]];return r&&r.ok<r.n});if(!w.length){setMsg("아직 틀린 곡 기록이 없어요.");return;}sel=new Set(w);}
+  else{const g=G[+p],ids=rng(g[1],g[2]);if(ids.every(i=>sel.has(i)))ids.forEach(i=>sel.delete(i));else ids.forEach(i=>sel.add(i));}
+  setMsg("");renderRange();
+});
+$("chk").addEventListener("change",e=>{const c=e.target.closest("input[data-c]");if(!c)return;const i=+c.dataset.c;c.checked?sel.add(i):sel.delete(i);renderRange();});
+$("onlyIn").onchange=e=>{onlyIn=e.target.checked;renderRange();};
+const applyTxt=()=>{
+  const ids=new Set();
+  $("rngTxt").value.split(/[,\s]+/).forEach(t=>{const m=t.match(/^(\d+)(?:[-~](\d+))?$/);if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let i=Math.max(1,a);i<=Math.min(S.length,b);i++)ids.add(i-1);});
+  if(!ids.size){setMsg("번호를 예) 1-10, 16 처럼 입력해 주세요.");return;}
+  sel=ids;setMsg("");renderRange();
+};
+$("rngApply").onclick=applyTxt;
+$("rngTxt").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();applyTxt();}});
 $("resetBtn").onclick=()=>{st={};tot={ok:0,all:0};save();renderStats();};
 document.addEventListener("keydown",e=>{
   if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
@@ -255,7 +309,7 @@ document.addEventListener("keydown",e=>{
   numBuf+=e.key;clearTimeout(numT);
   numT=setTimeout(()=>{const n=+numBuf-1;numBuf="";if(n>=0&&n<S.length)finish(n);},600);
 });
-renderGrid();renderStats();
+renderRange();renderStats();
 window.addEventListener("blur",()=>{
   setTimeout(()=>{
     if(document.activeElement&&document.activeElement.tagName==="IFRAME"&&!answered&&cur>=0){

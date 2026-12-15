@@ -83,6 +83,8 @@ details{margin-top:10px}summary{cursor:pointer;font-size:14px;color:var(--sub);m
       <div class="opts">
         <div><label for="len">한 번에 듣는 길이</label>
           <select id="len"><option value="5">5초</option><option value="10" selected>10초</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option></select></div>
+        <div><label for="pos">재생 위치</label>
+          <select id="pos"><option value="mid">중간부터 (랜덤 위치)</option><option value="start">앞에서부터</option></select></div>
         <div><label for="mode">출제 방식</label>
           <select id="mode"><option value="all">완전 랜덤</option><option value="weak">자주 틀린 곡 위주</option><option value="unseen">아직 안 나온 곡 먼저</option></select></div>
         <div><label for="q">보기 검색</label><input type="search" id="q" placeholder="예: 베르디, 왈츠"></div>
@@ -228,8 +230,8 @@ function next(){
   if(nx<0){setMsg("출제 범위에 곡이 없어요. 아래 '출제 범위'에서 곡을 골라 주세요.");return;}
   cur=nx;lastIdx=cur;answered=false;
   const L=len(),d=D[cur]||120;
-  let lo=Math.max(3,d*0.07),hi=d*0.85-L;if(hi<=lo){lo=0;hi=Math.max(1,d-L-5);}
-  startAt=Math.floor(lo+Math.random()*(hi-lo));playEnd=startAt+L;
+  if($("pos").value==="start"){startAt=0;playEnd=L;}else{let lo=Math.max(3,d*0.07),hi=d*0.85-L;if(hi<=lo){lo=0;hi=Math.max(1,d-L-5);}
+  startAt=Math.floor(lo+Math.random()*(hi-lo));playEnd=startAt+L;}
   cover("on");$("res").textContent="";$("res").className="res";setMsg("");
   $("prog").style.width="0";$("next").textContent="⏭ 다음 문제";
   ["replay","more","reveal"].forEach(b=>$(b).disabled=false);$("cont").disabled=true;
@@ -309,6 +311,8 @@ document.addEventListener("keydown",e=>{
   numBuf+=e.key;clearTimeout(numT);
   numT=setTimeout(()=>{const n=+numBuf-1;numBuf="";if(n>=0&&n<S.length)finish(n);},600);
 });
+try{const pv=localStorage.getItem("msg-quiz-pos");if(pv)$("pos").value=pv}catch(e){}
+$("pos").onchange=e=>{try{localStorage.setItem("msg-quiz-pos",e.target.value)}catch(_){}};
 renderRange();renderStats();
 window.addEventListener("blur",()=>{
   setTimeout(()=>{
